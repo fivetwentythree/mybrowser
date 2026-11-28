@@ -296,7 +296,7 @@ pub fn owned(server: &Value) -> bool {
     }
     line[..line.len() - 1].iter().any(|part| {
         let name = Path::new(part).file_name().and_then(|n| n.to_str()).unwrap_or_default();
-        ["browse", "browse.exe", "browse.cmd", "cli.mjs", "opencode-browser.mjs", "opencode-browser"].contains(&name) || part.starts_with("@opencode/browse")
+        ["mybrowser", "mybrowser.exe", "browse", "browse.exe", "browse.cmd", "cli.mjs", "opencode-browser.mjs", "opencode-browser"].contains(&name) || part.starts_with("@opencode/browse")
     })
 }
 

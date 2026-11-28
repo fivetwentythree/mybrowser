@@ -182,7 +182,7 @@ fn removal(file: &Path) -> String {
 fn other_browses(entry: &Path) -> Vec<(PathBuf, bool)> {
     let canonical = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     let mine = canonical(entry);
-    let names: &[&str] = if cfg!(windows) { &["browse.exe", "browse.cmd"] } else { &["browse"] };
+    let names: &[&str] = if cfg!(windows) { &["mybrowser.exe", "browse.exe", "browse.cmd"] } else { &["mybrowser", "browse"] };
     let mut seen_mine = false;
     let mut found: Vec<(PathBuf, bool)> = Vec::new();
     for dir in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()) {

@@ -72,7 +72,7 @@ fn owned(server: &Value, entry: &Path) -> bool {
     }
     let target = command[command.len() - 2].as_str().unwrap_or_default();
     let name = Path::new(target).file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    Path::new(target) == entry || ["browse", "browse.exe", "browse.cmd", "cli.mjs", "opencode-browser.mjs"].contains(&name)
+    Path::new(target) == entry || ["mybrowser", "mybrowser.exe", "browse", "browse.exe", "browse.cmd", "cli.mjs", "opencode-browser.mjs"].contains(&name)
 }
 
 /// Removes the browse server (and the legacy opencode-browser one) an install wrote from an OpenCode config.
@@ -307,6 +307,56 @@ fn pair_in_browser(browser: &Browser, profile: &str, open: bool) -> anyhow::Resu
     Ok(false)
 }
 
+/// Locates the unpacked MyBrowser Chrome extension folder, if installed locally.
+pub fn extension_dir() -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(env) = std::env::var_os("MYBROWSER_EXTENSION_DIR").filter(|v| !v.is_empty()) {
+        candidates.push(PathBuf::from(env));
+    }
+    candidates.push(relay_api::paths().data.join("extension"));
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("dist"));
+    }
+    candidates.into_iter().find(|dir| dir.join("manifest.json").is_file())
+}
+
+/// Copies `text` to the system clipboard on a best-effort basis so the user can paste the extension folder path.
+fn copy_to_clipboard(text: &str) -> bool {
+    let commands: &[(&str, &[&str])] = if cfg!(target_os = "macos") {
+        &[("pbcopy", &[])]
+    } else if cfg!(windows) {
+        &[("clip", &[])]
+    } else {
+        &[("wl-copy", &[]), ("xclip", &["-selection", "clipboard"]), ("xsel", &["--clipboard", "--input"])]
+    };
+    for &(cmd, args) in commands {
+        if let Ok(mut child) = std::process::Command::new(cmd)
+            .args(args)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+        {
+            if let Some(mut stdin) = child.stdin.take() {
+                let _ = stdin.write_all(text.as_bytes());
+            }
+            if child.wait().is_ok_and(|s| s.success()) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Writes a fresh one-time pairing file into the unpacked extension folder so it connects automatically on load.
+fn pre_pair_extension(ext_dir: &Path) -> anyhow::Result<bool> {
+    let listen = relay_api::port();
+    let known = listen == relay_api::DEFAULT_PORT || browse_relay::protocol::FALLBACK_PORTS.contains(&listen);
+    let code = pairing::mint_pairing_code(&relay_api::paths(), pairing::BUNDLED_PAIRING_CODE_TTL_MS, Some("bundled"))?;
+    pairing::write_extension_pairing(ext_dir, &code, known.then_some(listen))?;
+    Ok(true)
+}
+
 pub fn connect_extension(open: bool, wait: bool, timeout: Duration) -> anyhow::Result<i32> {
     relay::ensure()?;
     let initial = extension_status(false);
@@ -318,6 +368,8 @@ pub fn connect_extension(open: bool, wait: bool, timeout: Duration) -> anyhow::R
         println!("{PAIRED_OFFLINE}");
         return Ok(0);
     }
+    let ext_dir = extension_dir();
+    let pre_paired = ext_dir.as_deref().and_then(|dir| pre_pair_extension(dir).ok()).unwrap_or(false);
     let needs_pairing = initial.as_ref().is_some_and(|s| s.pairing == "unpaired" || s.pairing == "refused");
     let ssh = std::env::var_os("SSH_CONNECTION").is_some() || std::env::var_os("SSH_TTY").is_some();
     let display = !cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some();
@@ -332,28 +384,55 @@ pub fn connect_extension(open: bool, wait: bool, timeout: Duration) -> anyhow::R
         }
         let off: Vec<_> = found.iter().map(|m| format!("{} ({})", all[m.browser].name, m.profile_name)).collect();
         if !off.is_empty() {
-            println!("! browse is turned off in {}. Turn it on in the browser's extensions page.", off.join(", "));
+            println!("! MyBrowser is turned off in {}. Turn it on on the browser's extensions page.", off.join(", "));
         }
         Ok(false)
     };
     offered |= offer(&all)?;
-    if !offered && needs_pairing {
-        println!("browse is installed in a browser but isn't paired with this relay yet.");
+    if !offered && needs_pairing && !pre_paired {
+        println!("MyBrowser is installed in a browser but isn't paired with this relay yet.");
         println!("{}", manual_pair(&mint_code("install")?));
         offered = true;
     }
     if !offered {
-        let url = browsers::store_url();
-        let opened = open && browsers::open_default(&url);
-        println!("Add browse to your browser from the Chrome Web Store{}: {url}", if opened { " (opened)" } else { "" });
-    }
-    if !std::io::stdout().is_terminal() {
-        println!("Agent: ask the user to {}. Then call the browse status tool to check the connection.", if offered { "finish connecting browse in their browser" } else { "add browse from the Chrome Web Store" });
+        if let Some(dir) = &ext_dir {
+            let shown = dir.display().to_string();
+            let copied = !ssh && display && copy_to_clipboard(&shown);
+            let opened = open && browsers::open_default("chrome://extensions");
+            println!();
+            println!("One quick step in your browser{}:", if opened { " (opened chrome://extensions)" } else { "" });
+            println!("  1. Open chrome://extensions and turn on Developer mode (top right).");
+            if copied {
+                println!("  2. Click \"Load unpacked\" and paste the folder path (copied to your clipboard):");
+            } else {
+                println!("  2. Click \"Load unpacked\" and select this folder:");
+            }
+            println!("     {}", tilde(dir));
+            if pre_paired {
+                println!("  MyBrowser will connect automatically as soon as you load it — no code to type.");
+            }
+            println!();
+            if !std::io::stdout().is_terminal() {
+                println!(
+                    "Agent: MyBrowser is installed and pre-paired at {}. Ask the user to load that folder in chrome://extensions (Developer mode -> Load unpacked). No pairing code is needed; it connects automatically.",
+                    shown
+                );
+            }
+        } else {
+            let url = browsers::store_url();
+            let opened = open && browsers::open_default(&url);
+            println!("Load the MyBrowser extension on your browser's extensions page{}: {url}", if opened { " (opened)" } else { "" });
+            if !std::io::stdout().is_terminal() {
+                println!("Agent: ask the user to load the MyBrowser extension folder in chrome://extensions, then check the status tool.");
+            }
+        }
+    } else if !std::io::stdout().is_terminal() {
+        println!("Agent: ask the user to finish connecting MyBrowser in their browser, then call the status tool to verify.");
     }
     if !wait || ssh || !display {
         return Ok(0);
     }
-    println!("Waiting for browse to connect (up to {}s; Ctrl+C to skip)…", timeout.as_secs());
+    println!("Waiting for MyBrowser to connect (up to {}s; Ctrl+C to skip)…", timeout.as_secs());
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
         std::thread::sleep(Duration::from_secs(1));
@@ -370,7 +449,7 @@ pub fn connect_extension(open: bool, wait: bool, timeout: Duration) -> anyhow::R
             _ => {}
         }
     }
-    println!("! Not connected yet. If browse isn't connected after you add it, run `browse install` again, or `browse pair` for a code.");
+    println!("! Not connected yet. Once you load the extension it will connect automatically, or run `mybrowser pair`.");
     Ok(1)
 }
 
@@ -446,13 +525,13 @@ pub fn pair(args: &[String]) -> anyhow::Result<i32> {
 }
 
 pub fn extension() -> i32 {
-    println!("Add browse to your Chrome-family browser from the Chrome Web Store: {}", browsers::store_url());
-    println!("Then run `browse install` (or `browse pair`) to connect it.");
-    if update::channel() == "dev" {
-        println!();
-        println!("The store extension works with dev builds too. To try the dev extension instead, download");
-        println!("https://anoma.ly/release/browse/extension/dev/chromium, unzip it, turn on Developer mode on your browser's");
-        println!("extensions page, click Load unpacked and pick the unzipped folder; then run `browse pair`.");
+    if let Some(dir) = extension_dir() {
+        let _ = pre_pair_extension(&dir);
+        println!("MyBrowser extension folder: {}", tilde(&dir));
+        println!("Open chrome://extensions, turn on Developer mode, click Load unpacked, and select that folder.");
+        println!("It is pre-paired and will connect automatically.");
+    } else {
+        println!("Run the installer (or build with `bun run build`) to get the MyBrowser extension folder, then load it in chrome://extensions.");
     }
     0
 }

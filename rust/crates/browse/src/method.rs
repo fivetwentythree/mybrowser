@@ -14,7 +14,7 @@ use std::process::Command;
 use serde_json::Value;
 
 pub const PACKAGE: &str = "@opencode/browse";
-pub const EXECUTABLE: &str = if cfg!(windows) { "browse.exe" } else { "browse" };
+pub const EXECUTABLE: &str = if cfg!(windows) { "mybrowser.exe" } else { "mybrowser" };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Install {

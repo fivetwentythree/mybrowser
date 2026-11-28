@@ -10,70 +10,46 @@
 
 ---
 
-## Why MyBrowser?
+## Easiest Way: Tell Your AI Assistant to Install It
 
-Most browser tools open a stripped-down, robotic browser that websites immediately recognize and block. You also have to sign in to every site all over again.
+Just copy and paste this message to Claude, Codex, Cursor, OpenCode, or any AI assistant you use:
 
-**MyBrowser works inside the browser you already use** (Chrome, Arc, Brave, Edge, or Firefox):
+> **Install MyBrowser for me by running:**
+> `curl -fsSL https://raw.githubusercontent.com/fivetwentythree/mybrowser/main/install.sh | sh`
 
-- **Works with any AI assistant** — connect it to Claude, Codex, Cursor, OpenCode, or any tool that can run commands.
-- **Feels natural to websites** — uses your real browser and moves the mouse, types, and scrolls like a person.
-- **Keep your logins** — your existing sessions stay right where they are.
-- **You stay in control** — watch tabs live, pause or take back a tab with one click, and step in whenever a site asks for a password, security code, or payment.
-- **Private and safe by default** — runs on your own computer, protects sensitive browser settings, encrypts remote connections, and never phones home for updates.
+*(Using Firefox? Add `-- --firefox` at the end — zero extra clicks needed.)*
+
+**What happens automatically:**
+1. Downloads and installs MyBrowser on your computer.
+2. Connects it to your AI assistant automatically.
+3. Pre-pairs the browser extension so you never have to type a pairing code.
+4. Copies the extension folder path to your clipboard and opens your browser's extensions page.
+
+**The only thing you do (Chrome, Brave, Arc, or Edge):**
+1. Turn on **Developer mode** (top right of the extensions page).
+2. Click **Load unpacked**, paste the folder path already on your clipboard, and press Enter.
+
+That's it — MyBrowser connects on its own right away.
 
 ---
 
-## Quick Start
+## Why MyBrowser?
 
-### 1. Download or build
+Most browser tools open a stripped-down, robotic browser that websites immediately spot and block. You also have to sign in to every site all over again.
 
-**Option A — Download a ready-to-run release** from the [Releases page](https://github.com/fivetwentythree/mybrowser/releases):
-- Unzip `mybrowser-macos-arm64.tar.gz` and move `mybrowser` onto your `PATH` (for example `/usr/local/bin/mybrowser`).
-- Unzip `mybrowser-extension.zip`.
+**MyBrowser works inside the browser you already use** (Chrome, Arc, Brave, Edge, or Firefox):
 
-**Option B — Build from source** (needs [Bun](https://bun.sh) and [Rust](https://rustup.rs)):
-```sh
-bun install && bun run build
-cd rust && cargo build --release
-```
-Your app will be at `rust/target/release/mybrowser`, and your extension folder at `dist/`.
-
-### 2. Add the browser extension
-
-1. Open `chrome://extensions` in Chrome, Brave, Arc, or Edge.
-2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked** and pick the unzipped extension folder (or `dist/`).
-
-*(Using Firefox? Run `mybrowser firefox` instead — no extension needed.)*
-
-### 3. Connect your browser
-
-```sh
-mybrowser pair
-```
-
-Open the **MyBrowser** extension's **Options** page, enter the 8-character code, and click **Connect**. You only need to do this once.
-
-### 4. Connect your AI assistant
-
-Print a ready-to-paste setup block for your AI tool:
-
-```sh
-mybrowser mcp-config
-```
-
-Or print a short plain-text guide for any assistant that runs terminal commands:
-
-```sh
-mybrowser skill --mode cli
-```
+- **Works with any AI assistant** — Claude, Codex, Cursor, OpenCode, VS Code, Windsurf, Gemini, or any tool that can run commands.
+- **Feels natural to websites** — uses your real browser and moves the mouse, types, and scrolls like a person.
+- **Keep your logins** — your existing signed-in sessions stay right where they are.
+- **You stay in control** — watch tabs live, pause or take back any tab with one click, and step in whenever a site asks for a password, security code, or payment.
+- **Private and safe by default** — runs locally on your computer, protects sensitive browser settings, encrypts remote connections, and never phones home for updates.
 
 ---
 
 ## Everyday Commands
 
-You (or your AI assistant) can also control tabs directly from the terminal:
+You (or your AI assistant) can also drive tabs straight from the terminal:
 
 ```sh
 mybrowser navigate https://example.com   # open a web page
@@ -84,17 +60,29 @@ mybrowser screenshot --tab 1             # take a picture of the page
 mybrowser tabs                           # list open assistant tabs
 ```
 
+Need a setup block or guide for another AI tool?
+```sh
+mybrowser mcp-config        # prints a ready-to-paste setup block
+mybrowser skill --mode cli  # prints a plain-text guide for terminal assistants
+```
+
 ---
 
 ## Safety & Controls
 
 - **One-click stop**: Click the MyBrowser toolbar icon on any tab to stop an assistant immediately or take the tab back.
 - **Read-only tabs**: Open a tab in read-only mode so an assistant can only look at the page and can never click, type, or change anything.
-- **Site limits**: Block specific websites everywhere with `MYBROWSER_DENIED_ORIGINS="bank.com,mail.google.com"`, or limit a tab to a single site.
+- **Site limits**: Block specific websites everywhere with `MYBROWSER_DENIED_ORIGINS="bank.com,mail.google.com"`, or limit a tab to one site.
 - **Protected browser data**: Assistants can never close your browser, wipe your cookies, read password-manager popups, or upload MyBrowser's private files.
 - **Encrypted remote use**: Want an assistant on another computer to use your laptop's browser? Bind to your private network address with `mybrowser set hostname <your-ip>` and pair once — everything sent after pairing is encrypted.
 
 ---
+
+## Uninstall
+
+```sh
+mybrowser uninstall
+```
 
 ## License
 
